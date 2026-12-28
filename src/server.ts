@@ -5,7 +5,8 @@ import { randomBytes } from "node:crypto";
 import { Store, newId } from "./storage.ts";
 import { FakeExtractor, type Extractor } from "./extractor.ts";
 import { suggestTag, learnTag } from "./suggester.ts";
-import { uploadPage, receiptDetailPage, layout, esc } from "./views.ts";
+import { filterReceipts } from "./receipts.ts";
+import { uploadPage, receiptsPage, receiptDetailPage, layout, esc } from "./views.ts";
 
 export const PORT = Number(process.env.PORT ?? 3000);
 const MAX_UPLOAD = 15 * 1024 * 1024;
@@ -67,7 +68,12 @@ export function createServer(opts: AppOptions): http.Server {
     const db = store.db;
 
     if (m === "GET" && p === "/health") return json(res, { ok: true });
-    if (m === "GET" && p === "/") return redirect(res, "/upload");
+    if (m === "GET" && p === "/") return redirect(res, "/receipts");
+    if (m === "GET" && p === "/receipts") {
+      const g = (k: string) => url.searchParams.get(k) || undefined;
+      const f = { q: g("q"), month: g("month"), tagId: g("tagId"), vendor: g("vendor") };
+      return send(res, 200, receiptsPage(db, filterReceipts(db, f), f));
+    }
     if (m === "GET" && p === "/upload") return send(res, 200, uploadPage(db.tags));
 
     // Upload a file (raw body, filename in header): store it and run the extractor.

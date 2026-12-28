@@ -1,4 +1,5 @@
-import type { Receipt, Tag } from "./models.ts";
+import type { Db, Receipt, Tag } from "./models.ts";
+import { receiptMonths, receiptVendors, type ReceiptFilter } from "./receipts.ts";
 
 export function esc(s: unknown): string {
   return String(s ?? "")
@@ -88,6 +89,26 @@ async function handle(file) {
 document.getElementById('file').addEventListener('change', e => handle(e.target.files[0]));
 document.getElementById('cam').addEventListener('change', e => handle(e.target.files[0]));
 </script>`,
+  );
+}
+
+export function receiptsPage(db: Db, rows: Receipt[], f: ReceiptFilter): string {
+  const opt = (v: string, label: string, sel: boolean) => `<option value="${esc(v)}"${sel ? " selected" : ""}>${esc(label)}</option>`;
+  const tagName = (r: Receipt) => db.tags.find((t) => t.id === r.tagId)?.name;
+  const total = rows.reduce((s, r) => s + r.total, 0);
+  return layout(
+    "Receipts",
+    `<form class="filters" method="get" action="/receipts">
+<input type="search" name="q" placeholder="Search…" value="${esc(f.q ?? "")}">
+<select name="month"><option value="">All months</option>${receiptMonths(db).map((m) => opt(m, m, f.month === m)).join("")}</select>
+<select name="tagId"><option value="">All tags</option>${opt("none", "Untagged", f.tagId === "none")}${db.tags.map((t) => opt(t.id, t.name, f.tagId === t.id)).join("")}</select>
+<select name="vendor"><option value="">All vendors</option>${receiptVendors(db).map((v) => opt(v, v, f.vendor === v)).join("")}</select>
+<button type="submit">Filter</button> <a class="btn" href="/receipts" style="background:#6b7385">Reset</a>
+<a class="btn" href="/export.csv" style="background:#2a8a4a;margin-left:auto">Export CSV</a>
+</form>
+<table><tr><th>Date</th><th>Vendor</th><th>Description</th><th>Tag</th><th style="text-align:right">Total</th></tr>
+${rows.map((r) => `<tr><td>${esc(r.date)}</td><td><a href="/receipts/${esc(r.id)}">${esc(r.vendor)}</a></td><td>${esc(r.description)}</td><td>${tagName(r) ? `<span class="pill">${esc(tagName(r))}</span>` : ""}</td><td style="text-align:right">${money(r.total)}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">No receipts match.</td></tr>`}
+</table><p class="muted">${rows.length} receipt(s), total ${money(total)}</p>`,
   );
 }
 

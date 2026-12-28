@@ -12,7 +12,7 @@ export async function startApp() {
   const server: http.Server = createServer({ store, extractor: new FakeExtractor(), uploadsDir: path.join(dir, "uploads") });
   await new Promise<void>((r) => server.listen(0, r));
   const { port } = server.address() as { port: number };
-  return { store, base: `http://127.0.0.1:${port}`, close: () => server.close() };
+  return { store, base: `http://127.0.0.1:${port}`, close: () => { server.close(); server.closeAllConnections(); } };
 }
 
 export function form(data: Record<string, string>) {
