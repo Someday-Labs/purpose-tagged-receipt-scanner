@@ -1,0 +1,12 @@
+{
+  "name": "purpose-tagged-receipt-scanner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Spike: receipt scanner with fake extraction, learning purpose tags, bills and CSV export",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "node --test --test-force-exit \"test/*.test.ts\""
+  }
+}
