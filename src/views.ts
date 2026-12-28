@@ -112,6 +112,18 @@ ${rows.map((r) => `<tr><td>${esc(r.date)}</td><td><a href="/receipts/${esc(r.id)
   );
 }
 
+export function tagsPage(db: Db): string {
+  const used = (id: string) => db.receipts.filter((r) => r.tagId === id).length;
+  return layout(
+    "Purpose tags",
+    `<table><tr><th>Name</th><th>Receipts</th><th></th></tr>
+${db.tags.map((t) => `<tr><td><form class="inline" method="post" action="/tags/${esc(t.id)}/rename"><input type="text" name="name" value="${esc(t.name)}" style="width:14rem" required> <button type="submit">Rename</button></form></td>
+<td>${used(t.id)}</td><td><form class="inline" method="post" action="/tags/${esc(t.id)}/delete" onsubmit="return confirm('Delete this tag? Its receipts become untagged.')"><button class="danger" type="submit">Delete</button></form></td></tr>`).join("")}
+</table>
+<form method="post" action="/tags" class="card" style="margin-top:1rem"><label for="n">Add a tag</label><input id="n" type="text" name="name" placeholder="e.g. Marketing" required> <p><button type="submit">Add tag</button></p></form>`,
+  );
+}
+
 export function receiptDetailPage(r: Receipt, tagName: string | null): string {
   const isImage = r.storedFile && /\.(png|jpe?g|gif|webp|heic)$/i.test(r.storedFile);
   const isPdf = r.storedFile && /\.pdf$/i.test(r.storedFile);

@@ -6,7 +6,8 @@ import { Store, newId } from "./storage.ts";
 import { FakeExtractor, type Extractor } from "./extractor.ts";
 import { suggestTag, learnTag } from "./suggester.ts";
 import { filterReceipts } from "./receipts.ts";
-import { uploadPage, receiptsPage, receiptDetailPage, layout, esc } from "./views.ts";
+import { addTag, renameTag, deleteTag } from "./tags.ts";
+import { tagsPage, uploadPage, receiptsPage, receiptDetailPage, layout, esc } from "./views.ts";
 
 export const PORT = Number(process.env.PORT ?? 3000);
 const MAX_UPLOAD = 15 * 1024 * 1024;
@@ -111,7 +112,23 @@ export function createServer(opts: AppOptions): http.Server {
       return redirect(res, `/receipts/${receipt.id}`);
     }
 
+    if (m === "GET" && p === "/tags") return send(res, 200, tagsPage(db));
+    if (m === "POST" && p === "/tags") {
+      try { addTag(db, (await readForm(req)).get("name") ?? ""); } catch (e) { throw new HttpError(400, (e as Error).message); }
+      store.save();
+      return redirect(res, "/tags");
+    }
+
     let mm: RegExpMatchArray | null;
+    if (m === "POST" && (mm = p.match(/^\/tags\/([a-z0-9-]+)\/(rename|delete)$/))) {
+      if (mm[2] === "delete") deleteTag(db, mm[1]);
+      else {
+        try { renameTag(db, mm[1], (await readForm(req)).get("name") ?? ""); } catch (e) { throw new HttpError(400, (e as Error).message); }
+      }
+      store.save();
+      return redirect(res, "/tags");
+    }
+
     if (m === "GET" && (mm = p.match(/^\/receipts\/([a-z0-9-]+)$/))) {
       const r = db.receipts.find((x) => x.id === mm![1]);
       if (!r) throw new HttpError(404, "Receipt not found");
