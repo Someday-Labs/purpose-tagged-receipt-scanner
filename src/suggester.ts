@@ -16,7 +16,9 @@ export function normalizeVendor(vendor: string): string {
 export function suggestTag(db: Db, vendor: string): string | null {
   const key = normalizeVendor(vendor);
   if (!key) return null;
-  const learned = db.vendorTags[key];
+  // exact match first, then "uber inc" matching a learned "uber"
+  const learnedKey = db.vendorTags[key] ? key : Object.keys(db.vendorTags).find((k) => key.startsWith(k + " "));
+  const learned = learnedKey ? db.vendorTags[learnedKey] : undefined;
   if (learned && db.tags.some((t) => t.id === learned)) return learned;
   for (const tag of db.tags) {
     const words = KEYWORDS[tag.name];
