@@ -1,4 +1,5 @@
 import type { Db, Receipt, Tag } from "./models.ts";
+import { upcomingBills, overdueBills, billStatus, sortedBills, REMINDER_DAYS } from "./bills.ts";
 import { receiptMonths, receiptVendors, type ReceiptFilter } from "./receipts.ts";
 
 export function esc(s: unknown): string {
@@ -121,6 +122,34 @@ ${db.tags.map((t) => `<tr><td><form class="inline" method="post" action="/tags/$
 <td>${used(t.id)}</td><td><form class="inline" method="post" action="/tags/${esc(t.id)}/delete" onsubmit="return confirm('Delete this tag? Its receipts become untagged.')"><button class="danger" type="submit">Delete</button></form></td></tr>`).join("")}
 </table>
 <form method="post" action="/tags" class="card" style="margin-top:1rem"><label for="n">Add a tag</label><input id="n" type="text" name="name" placeholder="e.g. Marketing" required> <p><button type="submit">Add tag</button></p></form>`,
+  );
+}
+
+export function billsPage(db: Db, today: string): string {
+  const upcoming = upcomingBills(db.bills, today);
+  const overdue = overdueBills(db.bills, today);
+  let banner = "";
+  if (upcoming.length || overdue.length) {
+    banner = `<div class="banner" role="alert"><b>Reminder:</b>`;
+    if (upcoming.length) banner += ` ${upcoming.length} bill(s) due within ${REMINDER_DAYS} days: ${upcoming.map((b) => `${esc(b.name)} (${money(b.amount)}, ${esc(b.dueDate)})`).join("; ")}.`;
+    if (overdue.length) banner += ` <span style="color:#8a1f1f">${overdue.length} overdue: ${overdue.map((b) => esc(b.name)).join(", ")}.</span>`;
+    banner += `</div>`;
+  }
+  const label: Record<string, string> = { paid: "Paid", overdue: "Overdue", upcoming: "Due soon", later: "Upcoming" };
+  const rows = sortedBills(db.bills).map((b) => {
+    const s = billStatus(b, today);
+    return `<tr class="${s}"><td>${esc(b.name)}</td><td>${money(b.amount)}</td><td>${esc(b.dueDate)}</td><td>${label[s]}</td>
+<td>${b.paid ? "" : `<form class="inline" method="post" action="/bills/${esc(b.id)}/paid"><button type="submit">Mark paid</button></form>`}</td></tr>`;
+  });
+  return layout(
+    "Bills",
+    `<table><tr><th>Bill</th><th>Amount</th><th>Due</th><th>Status</th><th></th></tr>${rows.join("") || `<tr><td colspan="5" class="muted">No bills.</td></tr>`}</table>
+<form method="post" action="/bills" class="card" style="margin-top:1rem"><b>Add a bill</b>
+<label>Name</label><input type="text" name="name" required>
+<label>Amount</label><input type="number" name="amount" step="0.01" min="0" required>
+<label>Due date</label><input type="date" name="dueDate" required>
+<p><button type="submit">Add bill</button></p></form>`,
+    banner,
   );
 }
 

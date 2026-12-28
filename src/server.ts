@@ -2,12 +2,13 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { Store, newId } from "./storage.ts";
+import { Store, newId, todayISO } from "./storage.ts";
+import { addBill, markPaid } from "./bills.ts";
 import { FakeExtractor, type Extractor } from "./extractor.ts";
 import { suggestTag, learnTag } from "./suggester.ts";
 import { filterReceipts } from "./receipts.ts";
 import { addTag, renameTag, deleteTag } from "./tags.ts";
-import { tagsPage, uploadPage, receiptsPage, receiptDetailPage, layout, esc } from "./views.ts";
+import { billsPage, tagsPage, uploadPage, receiptsPage, receiptDetailPage, layout, esc } from "./views.ts";
 
 export const PORT = Number(process.env.PORT ?? 3000);
 const MAX_UPLOAD = 15 * 1024 * 1024;
@@ -119,7 +120,20 @@ export function createServer(opts: AppOptions): http.Server {
       return redirect(res, "/tags");
     }
 
+    if (m === "GET" && p === "/bills") return send(res, 200, billsPage(db, todayISO()));
+    if (m === "POST" && p === "/bills") {
+      const f = await readForm(req);
+      try { addBill(db, f.get("name") ?? "", Number(f.get("amount")), f.get("dueDate") ?? ""); } catch (e) { throw new HttpError(400, (e as Error).message); }
+      store.save();
+      return redirect(res, "/bills");
+    }
+
     let mm: RegExpMatchArray | null;
+    if (m === "POST" && (mm = p.match(/^\/bills\/([a-z0-9-]+)\/paid$/))) {
+      try { markPaid(db, mm[1]); } catch (e) { throw new HttpError(404, (e as Error).message); }
+      store.save();
+      return redirect(res, "/bills");
+    }
     if (m === "POST" && (mm = p.match(/^\/tags\/([a-z0-9-]+)\/(rename|delete)$/))) {
       if (mm[2] === "delete") deleteTag(db, mm[1]);
       else {
