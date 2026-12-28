@@ -4,6 +4,7 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { Store, newId, todayISO } from "./storage.ts";
 import { addBill, markPaid } from "./bills.ts";
+import { receiptsToCsv } from "./csv.ts";
 import { FakeExtractor, type Extractor } from "./extractor.ts";
 import { suggestTag, learnTag } from "./suggester.ts";
 import { filterReceipts } from "./receipts.ts";
@@ -113,6 +114,12 @@ export function createServer(opts: AppOptions): http.Server {
       return redirect(res, `/receipts/${receipt.id}`);
     }
 
+    if (m === "GET" && p === "/export.csv") {
+      // BOM so Excel reads the file as UTF-8
+      return send(res, 200, "﻿" + receiptsToCsv(db), "text/csv; charset=utf-8", {
+        "content-disposition": `attachment; filename="receipts-${todayISO()}.csv"`,
+      });
+    }
     if (m === "GET" && p === "/tags") return send(res, 200, tagsPage(db));
     if (m === "POST" && p === "/tags") {
       try { addTag(db, (await readForm(req)).get("name") ?? ""); } catch (e) { throw new HttpError(400, (e as Error).message); }
